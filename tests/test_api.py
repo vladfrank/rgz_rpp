@@ -304,3 +304,16 @@ def test_invalid_period():
     response = api.get(root, params=date_range)
     assert response.status_code == 422
     assert response.json()["error"] == "validation_error"
+
+
+def test_submit_history():
+    """Проверяем автора и смену статуса при отправке претензии."""
+    url = create()
+    act(url, "client", "submit", document="D-25")
+    # Читаем журнал отдельным запросом после завершения транзакции.
+    created, sent = api.get(url + "/history").json()
+    assert created["action"] == "create"
+    assert sent["action"] == "submit"
+    assert sent["actor_role"] == "client"
+    assert sent["from_status"] == "draft"
+    assert sent["to_status"] == "submitted"
