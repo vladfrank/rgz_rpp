@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   # Идентификаторы задач используются как имена проверок.
+  # Раздел X: lint, test и build независимы; lint и test используют pip cache.
   lint:
     runs-on: ubuntu-latest
     steps:
