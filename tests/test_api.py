@@ -316,4 +316,4 @@ def test_submit_history():
     assert sent["action"] == "submit"
     assert sent["actor_role"] == "client"
     assert sent["from_status"] == "draft"
-    assert sent["to_status"] == "draft"
+    assert sent["to_status"] == "submitted"
