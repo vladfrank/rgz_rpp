@@ -1,0 +1,28 @@
+@startuml
+hide empty description
+skinparam shadowing false
+state "draft\nЧерновик" as draft
+state "submitted\nПодана" as submitted
+state "review\nЭкспертиза" as review
+state "decision\nРешение" as decision
+state "approved\nОдобрена" as approved
+state "resolved\nУдовлетворена" as resolved
+state "rejected\nОтклонена" as rejected
+state "expired\nСрок истёк" as expired
+[*] --> draft : create [данные верны]
+draft --> submitted : submit [Клиент отправил данные]
+draft --> expired : expire [Таймер отправки (72 ч)]
+submitted --> expired : expire [Таймер проверки (24 ч)]
+submitted --> draft : revise [Документа нет]
+submitted --> review : accept [Документ приложен]
+review --> review : verify [Оба поля пусты]
+review --> review : assess [Оба поля пусты]
+review --> decision : verify [Есть только lawful]
+review --> decision : assess [Есть только confirmed]
+decision --> approved : approve [Два ответа «да»]
+decision --> rejected : reject [Есть ответ «нет»]
+approved --> resolved : settle [Возврат оформлен]
+resolved --> [*]
+rejected --> [*]
+expired --> [*]
+@enduml

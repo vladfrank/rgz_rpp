@@ -1,0 +1,311 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions" targetNamespace="urn:bank:claims">
+  <bpmn:collaboration id="Collab">
+    <bpmn:participant id="Client" name="Клиент"/>
+    <bpmn:participant id="Bank" name="Банк" processRef="Process"/>
+    <bpmn:messageFlow id="F_Client_create" sourceRef="Client" targetRef="create" name="Создание черновика"/>
+    <bpmn:messageFlow id="F_Client_submit" sourceRef="Client" targetRef="submit" name="Отправка данных"/>
+    <bpmn:messageFlow id="F_revise_Client" sourceRef="revise" targetRef="Client" name="Доработка"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process" isExecutable="false">
+    <bpmn:laneSet id="Lanes">
+      <bpmn:lane id="op" name="Оператор">
+        <bpmn:flowNodeRef>check</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>timer2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>document</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>revise</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>settle</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>resolved</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="sys" name="Система">
+        <bpmn:flowNodeRef>create</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>merge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>submit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>timer1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>expired</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>reject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>rejected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>approve</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="dept" name="Профильное подразделение">
+        <bpmn:flowNodeRef>fork</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>verify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>join</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="law" name="Юрист">
+        <bpmn:flowNodeRef>assess</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="create" name="Черновик">
+      <bpmn:messageEventDefinition id="MessageStart"/>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="merge"/>
+    <bpmn:receiveTask id="submit" name="Получить претензию"/>
+    <bpmn:userTask id="check" name="Проверить документ"/>
+    <bpmn:boundaryEvent id="timer1" name="72 ч" attachedToRef="submit" cancelActivity="true">
+      <bpmn:timerEventDefinition id="timer1Def">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT72H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="timer2" name="24 ч" attachedToRef="check" cancelActivity="true">
+      <bpmn:timerEventDefinition id="timer2Def">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT24H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="expired" name="Срок истёк"/>
+    <bpmn:exclusiveGateway id="document"/>
+    <bpmn:userTask id="revise" name="Запросить документ"/>
+    <bpmn:parallelGateway id="fork"/>
+    <bpmn:userTask id="verify" name="Проверить операцию"/>
+    <bpmn:userTask id="assess" name="Оценить право на возврат"/>
+    <bpmn:parallelGateway id="join"/>
+    <bpmn:exclusiveGateway id="decision"/>
+    <bpmn:serviceTask id="reject" name="Отклонить претензию"/>
+    <bpmn:endEvent id="rejected" name="Отказ"/>
+    <bpmn:serviceTask id="approve" name="Одобрить претензию"/>
+    <bpmn:userTask id="settle" name="Оформить возврат"/>
+    <bpmn:endEvent id="resolved" name="Претензия удовлетворена"/>
+    <bpmn:sequenceFlow id="F_create_merge" sourceRef="create" targetRef="merge"/>
+    <bpmn:sequenceFlow id="F_merge_submit" sourceRef="merge" targetRef="submit"/>
+    <bpmn:sequenceFlow id="F_submit_check" sourceRef="submit" targetRef="check"/>
+    <bpmn:sequenceFlow id="F_timer1_expired" sourceRef="timer1" targetRef="expired"/>
+    <bpmn:sequenceFlow id="F_timer2_expired" sourceRef="timer2" targetRef="expired"/>
+    <bpmn:sequenceFlow id="F_check_document" sourceRef="check" targetRef="document"/>
+    <bpmn:sequenceFlow id="F_document_revise" sourceRef="document" targetRef="revise" name="Нет документа">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Нет документа</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_revise_merge" sourceRef="revise" targetRef="merge"/>
+    <bpmn:sequenceFlow id="F_document_fork" sourceRef="document" targetRef="fork" name="Документ есть">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Документ есть</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_fork_verify" sourceRef="fork" targetRef="verify"/>
+    <bpmn:sequenceFlow id="F_fork_assess" sourceRef="fork" targetRef="assess"/>
+    <bpmn:sequenceFlow id="F_verify_join" sourceRef="verify" targetRef="join"/>
+    <bpmn:sequenceFlow id="F_assess_join" sourceRef="assess" targetRef="join"/>
+    <bpmn:sequenceFlow id="F_join_decision" sourceRef="join" targetRef="decision"/>
+    <bpmn:sequenceFlow id="F_decision_reject" sourceRef="decision" targetRef="reject" name="Есть «нет»">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Есть «нет»</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_reject_rejected" sourceRef="reject" targetRef="rejected"/>
+    <bpmn:sequenceFlow id="F_decision_approve" sourceRef="decision" targetRef="approve" name="Два «да»">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Два «да»</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_approve_settle" sourceRef="approve" targetRef="settle"/>
+    <bpmn:sequenceFlow id="F_settle_resolved" sourceRef="settle" targetRef="resolved"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collab">
+      <bpmndi:BPMNShape id="Client_di" bpmnElement="Client" isHorizontal="false">
+        <dc:Bounds x="10" y="10" width="110" height="1460"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Bank_di" bpmnElement="Bank" isHorizontal="false">
+        <dc:Bounds x="152" y="10" width="1038" height="1460"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="op_di" bpmnElement="op" isHorizontal="false">
+        <dc:Bounds x="152" y="54" width="298" height="1416"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sys_di" bpmnElement="sys" isHorizontal="false">
+        <dc:Bounds x="450" y="54" width="264" height="1416"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="dept_di" bpmnElement="dept" isHorizontal="false">
+        <dc:Bounds x="714" y="54" width="245" height="1416"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="law_di" bpmnElement="law" isHorizontal="false">
+        <dc:Bounds x="959" y="54" width="231" height="1416"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="create_di" bpmnElement="create">
+        <dc:Bounds x="562.0" y="149.0" width="40" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="566.0" y="145.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="merge_di" bpmnElement="merge" isMarkerVisible="true">
+        <dc:Bounds x="556.0" y="234.0" width="52" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="submit_di" bpmnElement="submit">
+        <dc:Bounds x="484.0" y="328.0" width="196" height="84"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="check_di" bpmnElement="check">
+        <dc:Bounds x="202.0" y="473.0" width="196" height="84"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timer1_di" bpmnElement="timer1">
+        <dc:Bounds x="660.0" y="350.0" width="40" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="558.0" y="403.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timer2_di" bpmnElement="timer2">
+        <dc:Bounds x="378.0" y="495.0" width="40" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="321.0" y="453.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expired_di" bpmnElement="expired">
+        <dc:Bounds x="562.0" y="495.0" width="40" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="491.0" y="542.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="document_di" bpmnElement="document" isMarkerVisible="true">
+        <dc:Bounds x="274.0" y="615.0" width="52" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="revise_di" bpmnElement="revise">
+        <dc:Bounds x="202.0" y="724.0" width="196" height="84"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fork_di" bpmnElement="fork">
+        <dc:Bounds x="808.0" y="615.0" width="52" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="verify_di" bpmnElement="verify">
+        <dc:Bounds x="736.0" y="753.0" width="196" height="84"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="assess_di" bpmnElement="assess">
+        <dc:Bounds x="976.0" y="753.0" width="196" height="84"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="join_di" bpmnElement="join">
+        <dc:Bounds x="808.0" y="918.0" width="52" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decision_di" bpmnElement="decision" isMarkerVisible="true">
+        <dc:Bounds x="556.0" y="1054.0" width="52" height="52"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reject_di" bpmnElement="reject">
+        <dc:Bounds x="484.0" y="810.0" width="196" height="84"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected">
+        <dc:Bounds x="562.0" y="705.0" width="40" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="556.0" y="702.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approve_di" bpmnElement="approve">
+        <dc:Bounds x="484.0" y="1218.0" width="196" height="84"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="settle_di" bpmnElement="settle">
+        <dc:Bounds x="202.0" y="1218.0" width="196" height="84"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="resolved_di" bpmnElement="resolved">
+        <dc:Bounds x="280.0" y="1362.0" width="40" height="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="210.0" y="1407.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F_Client_create_di" bpmnElement="F_Client_create">
+        <di:waypoint x="120" y="169"/>
+        <di:waypoint x="562" y="169"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="233.0" y="123.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_create_merge_di" bpmnElement="F_create_merge">
+        <di:waypoint x="582" y="189"/>
+        <di:waypoint x="582" y="234"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_merge_submit_di" bpmnElement="F_merge_submit">
+        <di:waypoint x="582" y="286"/>
+        <di:waypoint x="582" y="328"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_Client_submit_di" bpmnElement="F_Client_submit">
+        <di:waypoint x="120" y="370"/>
+        <di:waypoint x="484" y="370"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="237.0" y="324.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_submit_check_di" bpmnElement="F_submit_check">
+        <di:waypoint x="582" y="412"/>
+        <di:waypoint x="582" y="448"/>
+        <di:waypoint x="300" y="448"/>
+        <di:waypoint x="300" y="473"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_timer1_expired_di" bpmnElement="F_timer1_expired">
+        <di:waypoint x="680" y="390"/>
+        <di:waypoint x="680" y="515"/>
+        <di:waypoint x="602" y="515"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_timer2_expired_di" bpmnElement="F_timer2_expired">
+        <di:waypoint x="418" y="515"/>
+        <di:waypoint x="562" y="515"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_check_document_di" bpmnElement="F_check_document">
+        <di:waypoint x="300" y="557"/>
+        <di:waypoint x="300" y="615"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_document_revise_di" bpmnElement="F_document_revise">
+        <di:waypoint x="300" y="667"/>
+        <di:waypoint x="300" y="724"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="285.0" y="668.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_revise_merge_di" bpmnElement="F_revise_merge">
+        <di:waypoint x="202" y="766"/>
+        <di:waypoint x="173" y="766"/>
+        <di:waypoint x="173" y="260"/>
+        <di:waypoint x="556" y="260"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_revise_Client_di" bpmnElement="F_revise_Client">
+        <di:waypoint x="202" y="787"/>
+        <di:waypoint x="120" y="787"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="127.0" y="815.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_document_fork_di" bpmnElement="F_document_fork">
+        <di:waypoint x="326" y="641"/>
+        <di:waypoint x="808" y="641"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="473.0" y="591.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_fork_verify_di" bpmnElement="F_fork_verify">
+        <di:waypoint x="834" y="667"/>
+        <di:waypoint x="834" y="753"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_fork_assess_di" bpmnElement="F_fork_assess">
+        <di:waypoint x="860" y="641"/>
+        <di:waypoint x="1074" y="641"/>
+        <di:waypoint x="1074" y="753"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_verify_join_di" bpmnElement="F_verify_join">
+        <di:waypoint x="834" y="837"/>
+        <di:waypoint x="834" y="918"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_assess_join_di" bpmnElement="F_assess_join">
+        <di:waypoint x="1074" y="837"/>
+        <di:waypoint x="1074" y="944"/>
+        <di:waypoint x="860" y="944"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_join_decision_di" bpmnElement="F_join_decision">
+        <di:waypoint x="834" y="970"/>
+        <di:waypoint x="834" y="1080"/>
+        <di:waypoint x="608" y="1080"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_decision_reject_di" bpmnElement="F_decision_reject">
+        <di:waypoint x="582" y="1054"/>
+        <di:waypoint x="582" y="894"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="557.0" y="951.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_reject_rejected_di" bpmnElement="F_reject_rejected">
+        <di:waypoint x="582" y="810"/>
+        <di:waypoint x="582" y="745"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_decision_approve_di" bpmnElement="F_decision_approve">
+        <di:waypoint x="582" y="1106"/>
+        <di:waypoint x="582" y="1218"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="556.0" y="1137.0" width="182" height="46"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_approve_settle_di" bpmnElement="F_approve_settle">
+        <di:waypoint x="484" y="1260"/>
+        <di:waypoint x="398" y="1260"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_settle_resolved_di" bpmnElement="F_settle_resolved">
+        <di:waypoint x="300" y="1302"/>
+        <di:waypoint x="300" y="1362"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,46 @@
+name: bank-claims-25
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bank
+      POSTGRES_USER: bank
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    # Именованный том сохраняет базу при пересоздании контейнера.
+    volumes:
+      - bank_data:/var/lib/postgresql/data
+    # Готовность PostgreSQL определяет момент запуска миграции.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bank -d bank"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: .
+    # YAML-якорь задаёт одинаковые параметры для migrate и app.
+    environment: &connection
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    command: ["python", "-m", "scripts.create_schema"]
+    depends_on:
+      db:
+        condition: service_healthy
+    # После успешного создания таблиц процесс должен завершиться.
+    restart: "no"
+
+  app:
+    build: .
+    environment: *connection
+    depends_on:
+      migrate:
+        # Ненулевой код миграции блокирует запуск приложения.
+        condition: service_completed_successfully
+    # На хост публикуем только API. БД доступна внутри сети Compose.
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  bank_data:

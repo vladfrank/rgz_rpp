@@ -1,0 +1,75 @@
+name: Bank claims
+on:
+  # Проверяем изменения перед слиянием и результат в main.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  # Идентификаторы задач используются как имена проверок.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install ruff==0.14.6
+      - run: ruff format --check .
+      - run: ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+    # Отдельная база существует только во время выполнения test.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: bank
+          POSTGRES_DB: bank
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bank -d bank"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      # Сначала создаём таблицы и триггер, затем запускаем тесты.
+      - run: python -m scripts.create_schema
+      - run: python -m pytest -q
+
+  # Сборка проверяет Dockerfile без отправки образа в реестр.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t bank-claims:ci .
+
+  deploy:
+    if: github.event_name == 'push'
+    # Развёртывание разрешено только после трёх успешных проверок.
+    needs: [lint, test, build]
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      # Проверяем опубликованный порт с хоста, вне контейнера.
+      - run: python3 -m scripts.smoke
+      # Временные ресурсы раннера освобождаем даже при ошибке.
+      - if: always()
+        run: docker compose down -v
